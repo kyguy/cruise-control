@@ -72,22 +72,22 @@ public class MetadataAdminClientTest {
     Map<String, TopicDescription> topicDescriptionMap = Collections.singletonMap(TOPIC_0, topicDescription);
 
     ListTopicsResult listTopicsResult = EasyMock.mock(ListTopicsResult.class);
-    EasyMock.expect(listTopicsResult.names()).andReturn(KafkaFuture.completedFuture(topicNames));
+    EasyMock.expect(listTopicsResult.names()).andReturn(KafkaFuture.completedFuture(topicNames)).anyTimes();
 
     DescribeTopicsResult describeTopicsResult = EasyMock.mock(DescribeTopicsResult.class);
-    EasyMock.expect(describeTopicsResult.allTopicNames()).andReturn(KafkaFuture.completedFuture(topicDescriptionMap));
+    EasyMock.expect(describeTopicsResult.allTopicNames()).andReturn(KafkaFuture.completedFuture(topicDescriptionMap)).anyTimes();
 
     DescribeClusterResult describeClusterResult = EasyMock.mock(DescribeClusterResult.class);
-    EasyMock.expect(describeClusterResult.nodes()).andReturn(KafkaFuture.completedFuture(clusterNodes));
-    EasyMock.expect(describeClusterResult.clusterId()).andReturn(KafkaFuture.completedFuture(CLUSTER_ID));
+    EasyMock.expect(describeClusterResult.nodes()).andReturn(KafkaFuture.completedFuture(clusterNodes)).anyTimes();
+    EasyMock.expect(describeClusterResult.clusterId()).andReturn(KafkaFuture.completedFuture(CLUSTER_ID)).anyTimes();
 
-    EasyMock.expect(_mockAdmin.listTopics(EasyMock.anyObject(ListTopicsOptions.class))).andReturn(listTopicsResult);
-    EasyMock.expect(_mockAdmin.describeTopics(topicNames)).andReturn(describeTopicsResult);
-    EasyMock.expect(_mockAdmin.describeCluster()).andReturn(describeClusterResult);
+    EasyMock.expect(_mockAdmin.listTopics(EasyMock.anyObject(ListTopicsOptions.class))).andReturn(listTopicsResult).anyTimes();
+    EasyMock.expect(_mockAdmin.describeTopics(topicNames)).andReturn(describeTopicsResult).anyTimes();
+    EasyMock.expect(_mockAdmin.describeCluster()).andReturn(describeClusterResult).anyTimes();
 
     EasyMock.replay(_mockAdmin, listTopicsResult, describeTopicsResult, describeClusterResult);
 
-    Cluster cluster = new MetadataAdminClient(_mockAdmin).cluster();
+    Cluster cluster = new MetadataAdminClient(_mockAdmin, 0).cluster();
 
     EasyMock.verify(_mockAdmin, listTopicsResult, describeTopicsResult, describeClusterResult);
 
@@ -103,30 +103,30 @@ public class MetadataAdminClientTest {
     Map<String, TopicDescription> descriptions = Collections.singletonMap(TOPIC_0, topicDescription);
 
     ListTopicsResult listTopicsResult1 = EasyMock.mock(ListTopicsResult.class);
-    EasyMock.expect(listTopicsResult1.names()).andReturn(KafkaFuture.completedFuture(topicNames));
+    EasyMock.expect(listTopicsResult1.names()).andReturn(KafkaFuture.completedFuture(topicNames)).anyTimes();
 
     ListTopicsResult listTopicsResult2 = EasyMock.mock(ListTopicsResult.class);
     KafkaFuture<Set<String>> failingFuture = EasyMock.mock(KafkaFuture.class);
-    EasyMock.expect(failingFuture.get()).andThrow(exception);
-    EasyMock.expect(listTopicsResult2.names()).andReturn(failingFuture);
+    EasyMock.expect(failingFuture.get()).andThrow(exception).anyTimes();
+    EasyMock.expect(listTopicsResult2.names()).andReturn(failingFuture).anyTimes();
 
     DescribeTopicsResult describeTopicsResult = EasyMock.mock(DescribeTopicsResult.class);
-    EasyMock.expect(describeTopicsResult.allTopicNames()).andReturn(KafkaFuture.completedFuture(descriptions));
+    EasyMock.expect(describeTopicsResult.allTopicNames()).andReturn(KafkaFuture.completedFuture(descriptions)).anyTimes();
 
     DescribeClusterResult describeClusterResult = EasyMock.mock(DescribeClusterResult.class);
-    EasyMock.expect(describeClusterResult.nodes()).andReturn(KafkaFuture.completedFuture(nodes));
-    EasyMock.expect(describeClusterResult.clusterId()).andReturn(KafkaFuture.completedFuture(CLUSTER_ID));
+    EasyMock.expect(describeClusterResult.nodes()).andReturn(KafkaFuture.completedFuture(nodes)).anyTimes();
+    EasyMock.expect(describeClusterResult.clusterId()).andReturn(KafkaFuture.completedFuture(CLUSTER_ID)).anyTimes();
 
     EasyMock.expect(_mockAdmin.listTopics(EasyMock.anyObject(ListTopicsOptions.class)))
       .andReturn(listTopicsResult1)
-      .andReturn(listTopicsResult2);
-    EasyMock.expect(_mockAdmin.describeTopics(topicNames)).andReturn(describeTopicsResult);
-    EasyMock.expect(_mockAdmin.describeCluster()).andReturn(describeClusterResult);
+      .andReturn(listTopicsResult2).anyTimes();
+    EasyMock.expect(_mockAdmin.describeTopics(topicNames)).andReturn(describeTopicsResult).anyTimes();
+    EasyMock.expect(_mockAdmin.describeCluster()).andReturn(describeClusterResult).anyTimes();
 
     EasyMock.replay(_mockAdmin, listTopicsResult1, describeTopicsResult, describeClusterResult,
       listTopicsResult2, failingFuture);
 
-    MetadataAdminClient client = new MetadataAdminClient(_mockAdmin);
+    MetadataAdminClient client = new MetadataAdminClient(_mockAdmin, 0);
     Cluster firstCluster = client.cluster();
 
     Cluster cachedCluster = client.cluster();
@@ -151,8 +151,8 @@ public class MetadataAdminClientTest {
 
     EasyMock.replay(_mockAdmin, listTopicsResult, failingFuture);
 
-    MetadataAdminClient client = new MetadataAdminClient(_mockAdmin);
-    RuntimeException ex = assertThrows(RuntimeException.class, client::cluster);
+    // Since the constructor now eagerly fetches metadata, it should fail when no broker and cached metadata is available
+    RuntimeException ex = assertThrows(RuntimeException.class, () -> new MetadataAdminClient(_mockAdmin, 0));
     assertTrue(ex.getMessage().contains("no cached metadata available"));
     assertEquals(exception.getClass(), ex.getCause().getClass());
 
